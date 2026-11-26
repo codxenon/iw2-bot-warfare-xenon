@@ -5,10 +5,9 @@ init()
 	level thread onPlayerConnect();
 	
 	// bootstrap
-	level thread scripts\mp\bots_adapter_znation_libcod::init();
+	scripts\mp\bots_adapter_codxe::init();
 	level thread scripts\mp\bots_wp_editor::init();
 	level thread scripts\mp\bots::init();
-	level thread scripts\mp\bots_chat::init();
 	level thread scripts\mp\bots_menu::init();
 }
 

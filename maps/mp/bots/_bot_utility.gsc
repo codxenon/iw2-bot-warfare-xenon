@@ -150,51 +150,7 @@ is_host()
 */
 doHostCheck()
 {
-	self.pers[ "bot_host" ] = false;
-	
-	if ( self is_bot() )
-	{
-		return;
-	}
-	
-	result = false;
-	
-	if ( getcvar( "bots_main_firstIsHost" ) != "0" )
-	{
-		BotBuiltinPrintConsole( "WARNING: bots_main_firstIsHost is enabled" );
-		
-		if ( getcvar( "bots_main_firstIsHost" ) == "1" )
-		{
-			setcvar( "bots_main_firstIsHost", self getguid() );
-		}
-		
-		if ( getcvar( "bots_main_firstIsHost" ) == self getguid() + "" )
-		{
-			result = true;
-		}
-	}
-	
-	DvarGUID = getcvar( "bots_main_GUIDs" );
-	
-	if ( DvarGUID != "" )
-	{
-		guids = strtok( DvarGUID, "," );
-		
-		for ( i = 0; i < guids.size; i++ )
-		{
-			if ( self getguid() + "" == guids[ i ] )
-			{
-				result = true;
-			}
-		}
-	}
-	
-	if ( !result )
-	{
-		return;
-	}
-	
-	self.pers[ "bot_host" ] = true;
+	self.pers[ "bot_host" ] = self ishost();
 }
 
 /*
@@ -1480,6 +1436,53 @@ keyCodeToString( a )
 }
 
 /*
+	Returns a bot's name to be used. Reads from botnames.txt.
+*/
+getABotName()
+{
+	if ( !isdefined( level.bot_names ) )
+	{
+		level.bot_names = [];
+
+		if ( getcvar( "temp_dvar_bot_name_cursor" ) == "" )
+		{
+			setcvar( "temp_dvar_bot_name_cursor", 0 );
+		}
+
+		f = openfile( "botnames.txt", "read" );
+
+		if ( f >= 0 )
+		{
+			for ( argc = freadln( f ); argc != -1; argc = freadln( f ) )
+			{
+				name = fgetarg( f, 0 );
+
+				// freadln splits CSV fields; restore commas to keep the complete name line.
+				for ( i = 1; i < argc; i++ )
+				{
+					name += "," + fgetarg( f, i );
+				}
+
+				level.bot_names[ level.bot_names.size ] = name;
+			}
+
+			closefile( f );
+		}
+	}
+
+	if ( !level.bot_names.size )
+	{
+		return undefined;
+	}
+
+	cur = getcvarint( "temp_dvar_bot_name_cursor" );
+	name = level.bot_names[ cur % level.bot_names.size ];
+	setcvar( "temp_dvar_bot_name_cursor", cur + 1 );
+
+	return name;
+}
+
+/*
 	Parses tokens into a waypoint obj
 */
 parseTokensIntoWaypoint( tokens )
@@ -1889,11 +1892,7 @@ getWaypointForIndex( i )
 */
 getGoodMapAmount()
 {
-	switch ( getcvar( "mapname" ) )
-	{
-	}
-	
-	return 2;
+	return getcvarint( "sv_maxclients" );
 }
 
 /*
@@ -2659,6 +2658,8 @@ AStarSearch( start, goal, team, greedy_path )
 	open = NewHeap( ::ReverseHeapAStar ); // heap
 	openset = []; // set for quick lookup
 	closed = []; // set for quick lookup
+	// Keep parent waypoint numbers separate: IW2 recursively frees linked structs on return.
+	parents = [];
 	
 	
 	startWp = getNearestWaypoint( start );
@@ -2706,7 +2707,6 @@ AStarSearch( start, goal, team, greedy_path )
 	node.h = distancesquared( level.waypoints[ startWp ].origin, level.waypoints[ goalWp ].origin ); // herustic, distance to goal for path finding
 	node.f = node.h + node.g; // combine path dist and heru, use reverse heap to sort the priority queue by this attru
 	node.index = startWp;
-	node.parent = undefined; // we are start, so we have no parent
 	
 	// push node onto queue
 	openset[ node.index + "" ] = node;
@@ -2726,25 +2726,26 @@ AStarSearch( start, goal, team, greedy_path )
 		if ( bestNode.index == goalWp )
 		{
 			path = [];
+			pathIndex = bestNode.index;
 			
-			while ( isdefined( bestNode ) )
+			while ( isdefined( pathIndex ) )
 			{
-				bestNodeStr = bestNode.index + "";
+				pathIndexStr = pathIndex + "";
 				
 				if ( isdefined( team ) && isdefined( level.waypointusage ) )
 				{
-					if ( !isdefined( level.waypointusage[ team ][ bestNodeStr ] ) )
+					if ( !isdefined( level.waypointusage[ team ][ pathIndexStr ] ) )
 					{
-						level.waypointusage[ team ][ bestNodeStr ] = 0;
+						level.waypointusage[ team ][ pathIndexStr ] = 0;
 					}
 					
-					level.waypointusage[ team ][ bestNodeStr ]++;
+					level.waypointusage[ team ][ pathIndexStr ]++;
 				}
 				
 				// construct path
-				path[ path.size ] = bestNode.index;
+				path[ path.size ] = pathIndex;
 				
-				bestNode = bestNode.parent;
+				pathIndex = parents[ pathIndexStr ];
 			}
 			
 			return path;
@@ -2813,7 +2814,7 @@ AStarSearch( start, goal, team, greedy_path )
 				node = spawnstruct();
 			}
 			
-			node.parent = bestNode;
+			parents[ childStr ] = bestNode.index;
 			node.g = newg;
 			node.h = distancesquared( childWp.origin, level.waypoints[ goalWp ].origin );
 			node.f = node.g + node.h;

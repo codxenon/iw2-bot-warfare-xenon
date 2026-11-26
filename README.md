@@ -1,34 +1,21 @@
-![GitHub Logo](/bw-assets/bw-logo.png)
-
 # IW2 Bot Warfare
-Bot Warfare is a GSC mod for [CoD2rev Server](https://github.com/voron00/CoD2rev_Server)'s implementation of [libcod](https://znation.nl/cod2script/)'s bot functions.
 
-It aims to add playable AI to the multiplayer games of CoD2.
-
-You can find the ModDB release post [here](https://www.moddb.com/mods/bot-warfare/downloads/iw2-bot-warfare-latest).
-
-## <span style="color:red">Important to public dedicated servers</span>
-The `bots_main_firstIsHost` CVAR is enabled by default!
-
-This is so inexperienced users of the mod can access with menu without any configuration.
-
-Make sure to disable this CVAR by adding `set bots_main_firstIsHost 0` in your server config!
+Xbox 360 port of [IW2 Bot Warfare](https://github.com/ineedbots/iw2_bot_warfare) for Call of Duty 2 multiplayer. Requires TU3 and [CoD Xe](https://github.com/michaeloliverx/codxe).
 
 ## Contents
-- [Features](#Features)
-- [Installation](#Installation)
-- [Documentation](#Documentation)
-- [Changelog](#Changelog)
-- [Credits](#Credits)
+- [Features](#features)
+- [Installation](#installation)
+- [Documentation](#documentation)
+- [Building a release](#building-a-release)
+- [Changelog](#changelog)
+- [Credits](#credits)
 
 ## Features
-- A Waypoint Editor for creating and modifying bot's waypoints of traversing the map. Have a look at [Using the Waypoint editor](/bw-assets/wpedit.md).
+- A Waypoint Editor for creating and modifying bot's waypoints of traversing the map. Have a look at [Using the Waypoint Editor](#waypoint-editor).
 
 - A clean and nice menu, you can edit every bot CVAR within in-game.
 
-- Everything can be customized, ideal for both personal use and dedicated servers. Have a look at [Documentation](#Documentation) to see whats possible!
-
-- This mod does not edit ANY stock .gsc files, meaning EVERY other mod is compatible with this mod. Mod doesn't add anything unnecessary, what you see is what you get.
+- Adjust bot counts, teams and difficulty in the menu or through the [CVARs](#cvars).
 
 - Adds AI clients to multiplayer games to simulate playing real players. (essentially Combat Training for CoD2)
 	- Bots move around the maps with native engine input. (all normal maps)
@@ -53,36 +40,36 @@ Make sure to disable this CVAR by adding `set bots_main_firstIsHost 0` in your s
 	- ... And pretty much everything you expect a Combat Training bot to have
 
 ## Installation
-You can easily setup a local LAN dedicated server for you to join and play on.
 
-0. Make sure that CoD2 server + libcod and game client is installed, updated and working properly.
-	- Download the [latest release](https://github.com/ineedbots/iw2_bot_warfare/releases) of Bot Warfare.
-1. Locate your CoD2 server install folder.
-2. Move the files/folders found in `Add to root of CoD2 server` from the Bot Warfare release archive you downloaded to the root of your CoD2 server folder.
-	- The folder/file structure should follow as `.CoD2 server folder/mods/mp_bots/z_svr_bots.iwd`.
-3. The mod is now installed. Now before you start your server, you will need to set the `fs_game` CVAR to `mods/mp_bots` as a commandline argument (`+set fs_game "mods/mp_bots"`).
-4. Now start your CoD2 client and connect to your server (`connect 127.0.0.1` in the console most likely) and play!
+1. Get the Xenon ZIP from [Releases](../../releases) or [build it locally](#building-a-release).
+2. Extract it into the CoD Xe data directory for your platform so the mod lands in `mods/mp_bots/`.
+   - **Xbox 360** Use `games/iw2/` beside the installed `codxe.xex`, for example `Hdd1:\_codxe\games\iw2\`.
+   - **Xenia Canary** Use `plugins/415607D1/_codxe/` inside Canary's storage directory.
+3. Set `"active_mod": "mp_bots"` in `codxe.json` beside `mods/`. For a new file, use `{"active_mod": "mp_bots"}`.
+
+If you already use `mods/bots/`, carry over any custom files from its `scriptdata/` into `mods/mp_bots/scriptdata/`.
 
 ## Documentation
 
 ### Menu Usage
-- You can open the menu by pressing the fire, activate and melee buttons together.
 
-- You can navigate the options by the pressing the activate and fire keys, and you can select options by pressing your melee key.
+- Host a multiplayer match. With the default layout, hold **X** and click the **right stick** to open the menu.
+- Use **LT / RT** to navigate, **A** to select and **right stick click** to go back or close.
+- Open **Manage bots** to add bots. Edit `mods/mp_bots/scriptdata/botnames.txt` for custom names, one per line.
 
-- Pressing the menu button again closes menus.
+### Waypoint Editor
+
+Set `bots_main_debug` to `1` before loading a map. Use **LB** to add, **right stick click** to link, **RB** to delete, **LT** for alternate actions and **X + RT** to save. The editor saves to `mods/mp_bots/scriptdata/waypoints/<map>_wp.csv`.
 
 ### CVARs
 | Cvar                             | Description                                                                                 | Default Value |
 |----------------------------------|---------------------------------------------------------------------------------------------|--------------:|
 | bots_main                        | Enable this mod.                                                                            | 1             |
-| bots_main_firstIsHost            | The first player to connect will be given host.                                             | 1             |
-| bots_main_GUIDs                  | A comma separated list of GUIDs of players who will be given host.                          |               |
 | bots_main_waitForHostTime        | How many seconds to wait for the host player to connect before adding bots to the match.    | 10            |
 | bots_main_menu                   | Enable the in-game menu for hosts.                                                          | 1             |
-| bots_main_debug                  | Enable the in-game waypoint editor at start of the game, or enable bot event prints. <ul><li>`0` - disable</li><li>`1` - for just debug events</li><li>`2` - for every event</li><ul> | 0 |
-| bots_main_kickBotsAtEnd          | Kick the bots at the end of a match.                                                        | 1             |
-| bots_main_chat                   | The rate bots will chat at, set to 0 to disable.                                            | 1.0           |
+| bots_main_debug                  | `0` disables the editor, `1` enables it, and `2` also prints bot events. | 0 |
+| bots_main_kickBotsAtEnd          | Kick the bots at the end of a match.                                                        | 0             |
+| bots_main_awareness_quality      | Enemy scan interval. `0` = 50 ms, `1` = 100 ms, `2` = 200 ms, `3` = 400 ms, `4` = 800 ms. | 2 |
 | bots_manage_add                  | Amount of bots to add to the game, once bots are added, resets back to `0`.                 | 0             |
 | bots_manage_fill                 | Amount of players/bots (look at `bots_manage_fill_mode`) to maintain in the match.          | 0             |
 | bots_manage_fill_mode            | `bots_manage_fill` players/bots counting method.<ul><li>`0` - counts both players and bots.</li><li>`1` - only counts bots.</li><li>`2` - exactly `0` but auto adjusts `bots_manage_fill` to map.</li><li>`3` - exactly `1` but auto adjusts `bots_manage_fill` to map.</li><li>`4` - bots are used for balancing teams.</li><li>`5` - exactly `4` but auto adjusts `bots_manage_fill` to map.</li></ul> | 0 |
@@ -111,7 +98,13 @@ You can easily setup a local LAN dedicated server for you to join and play on.
 | bots_play_aim                    | If the bots can aim.                                                                           | 1          |
 
 
+## Building a release
+
+Run `python build_release.py` from the repository root to create `iw2bw-<version>.zip`.
+
 ## Changelog
+- v2.3.0-xenon
+	- Added Xbox 360 support through CoD Xe.
 - v2.3.0
 	- Initial release
 

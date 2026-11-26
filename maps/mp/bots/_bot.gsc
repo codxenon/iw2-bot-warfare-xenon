@@ -6,7 +6,8 @@
 */
 init()
 {
-	level.bw_version = "2.3.0";
+	level.bw_version = &"2.3.0-xenon";
+	precachestring( level.bw_version );
 	
 	if ( getcvar( "bots_main" ) == "" )
 	{
@@ -23,18 +24,15 @@ init()
 		println( "FATAL: NO BUILT-INS FOR BOTS" );
 	}
 	
+	if ( getcvar( "bots_main_awareness_quality" ) == "" )
+	{
+		setcvar( "bots_main_awareness_quality", 2 );
+	}
+	
+	updateTargetUpdateInterval();
+
 	thread load_waypoints();
 	thread hook_callbacks();
-	
-	if ( getcvar( "bots_main_GUIDs" ) == "" )
-	{
-		setcvar( "bots_main_GUIDs", "" ); // guids of players who will be given host powers, comma seperated
-	}
-	
-	if ( getcvar( "bots_main_firstIsHost" ) == "" )
-	{
-		setcvar( "bots_main_firstIsHost", true ); // first player to connect is a host
-	}
 	
 	if ( getcvar( "bots_main_waitForHostTime" ) == "" )
 	{
@@ -43,7 +41,7 @@ init()
 	
 	if ( getcvar( "bots_main_kickBotsAtEnd" ) == "" )
 	{
-		setcvar( "bots_main_kickBotsAtEnd", true ); // kicks the bots at game end
+		setcvar( "bots_main_kickBotsAtEnd", false ); // kicks the bots at game end
 	}
 	
 	if ( getcvar( "bots_manage_add" ) == "" )
@@ -277,8 +275,6 @@ init()
 	level thread handleBots();
 	level thread watchNades();
 	level thread watchGameEnded();
-	level thread onPlayerChat();
-	
 	array_thread( getentarray( "misc_turret", "classname" ), ::turret_monitoruse_watcher );
 	
 	level.teambased = true;
@@ -286,6 +282,34 @@ init()
 	if ( getcvar( "g_gametype" ) == "dm" )
 	{
 		level.teambased = false;
+	}
+}
+
+updateTargetUpdateInterval()
+{
+	quality = getcvarint( "bots_main_awareness_quality" );
+	level.bots_target_update_interval = 0.2;
+	level.bots_target_update_interval_ms = 200;
+
+	if ( quality == 0 )
+	{
+		level.bots_target_update_interval = 0.05;
+		level.bots_target_update_interval_ms = 50;
+	}
+	else if ( quality == 1 )
+	{
+		level.bots_target_update_interval = 0.1;
+		level.bots_target_update_interval_ms = 100;
+	}
+	else if ( quality == 3 )
+	{
+		level.bots_target_update_interval = 0.4;
+		level.bots_target_update_interval_ms = 400;
+	}
+	else if ( quality == 4 )
+	{
+		level.bots_target_update_interval = 0.8;
+		level.bots_target_update_interval_ms = 800;
 	}
 }
 
@@ -707,7 +731,17 @@ added()
 */
 add_bot()
 {
-	bot = addtestclient();
+	name = getABotName();
+	bot = undefined;
+
+	if ( isdefined( name ) && name.size >= 3 )
+	{
+		bot = addtestclient( name );
+	}
+	else
+	{
+		bot = addtestclient();
+	}
 	
 	if ( isdefined( bot ) )
 	{
@@ -1077,14 +1111,6 @@ addBots_loop()
 		players += spec;
 	}
 	
-	if ( !randomint( 999 ) )
-	{
-		setcvar( "testclients_doreload", true );
-		wait 0.1;
-		setcvar( "testclients_doreload", false );
-		doExtraCheck();
-	}
-	
 	amount = bots;
 	
 	if ( fillMode == 0 || fillMode == 2 )
@@ -1306,23 +1332,7 @@ watchGameEnded()
 	level notify( "game_ended" );
 }
 
-/*
-	When a player chats
-*/
-onPlayerChat()
-{
-	for ( ;; )
-	{
-		level waittill( "say", message, player, is_hidden );
 		
-		for ( i = 0; i < level.bots.size; i++ )
-		{
-			bot = level.bots[ i ];
-			
-			bot BotNotifyBotEvent( "chat", "chat", message, player, is_hidden );
-		}
-	}
-}
 
 /*
 	Monitors turret usage

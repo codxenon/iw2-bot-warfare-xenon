@@ -21,7 +21,12 @@ init()
 	}
 	
 	precacheshader( "white" );
-	precachestring( &"Bot Warfare" );
+	precachestring( &"Bot Warfare - [{+gostand}] select  [{+speed}]/[{+attack}] move  [{+melee}] back" );
+	precachestring( &"Bot awareness: Highest (50ms)" );
+	precachestring( &"Bot awareness: High (100ms)" );
+	precachestring( &"Bot awareness: Medium (200ms)" );
+	precachestring( &"Bot awareness: Low (400ms)" );
+	precachestring( &"Bot awareness: Lowest (800ms)" );
 	precachestring( &"Toggle bots can ads" );
 	precachestring( &"Toggle bots can jump and dropshot" );
 	precachestring( &"Toggle bots can camp" );
@@ -53,8 +58,8 @@ init()
 	precachestring( &"Toggle auto bot kicking" );
 	precachestring( &"Kick all bots" );
 	precachestring( &"Kick a bot" );
-	precachestring( &"Add 17 bot" );
-	precachestring( &"Add 11 bot" );
+	precachestring( &"Add max bots" );
+	precachestring( &"Add 5 bot" );
 	precachestring( &"Add 7 bot" );
 	precachestring( &"Add 3 bot" );
 	precachestring( &"Add 1 bot" );
@@ -74,6 +79,11 @@ watchPlayers()
 			return;
 		}
 		
+		if ( !isdefined( level.players ) )
+		{
+			continue;
+		}
+
 		for ( i = level.players.size - 1; i >= 0; i-- )
 		{
 			player = level.players[ i ];
@@ -104,6 +114,7 @@ init_menu()
 	
 	self thread watchPlayerOpenMenu();
 	self thread MenuSelect();
+	self thread MenuBack();
 	self thread RightMenu();
 	self thread LeftMenu();
 	
@@ -159,10 +170,7 @@ watchDisconnect()
 			}
 		}
 		
-		if ( isdefined( self.menuversionhud ) )
-		{
-			self.menuversionhud destroy();
-		}
+		self DestroyMenuFooter();
 	}
 }
 
@@ -173,7 +181,11 @@ doGreetings()
 	wait 1;
 	self iprintln( "Welcome to Bot Warfare " + self.name + "!" );
 	wait 5;
-	self iprintln( "Press [{+attack}] + [{+activate}] + [{+melee_breath}] / [{+melee}] to open menu!" );
+	self iprintln( "Hold [{+usereload}] + [{+melee}] to open Bot Warfare." );
+	if ( isdefined( level.waypoints ) && !level.waypoints.size )
+	{
+		self iprintln( "Bot Warfare: no waypoints loaded for " + getcvar( "mapname" ) );
+	}
 }
 
 watchPlayerOpenMenu()
@@ -183,7 +195,7 @@ watchPlayerOpenMenu()
 	
 	for ( ;; )
 	{
-		while ( !self attackbuttonpressed() || !self meleebuttonpressed() || !self usebuttonpressed() )
+		while ( !self usebuttonpressed() || !self meleebuttonpressed() )
 		{
 			wait 0.05;
 		}
@@ -193,30 +205,7 @@ watchPlayerOpenMenu()
 			self playlocalsound( "mouse_click" );
 			self thread OpenSub( self.submenu );
 		}
-		else
-		{
-			self playlocalsound( "mouse_click" );
-			
-			if ( self.submenu != "Main" )
-			{
-				self ExitSub();
-			}
-			else
-			{
-				self ExitMenu();
-				
-				if ( level.gameended )
-				{
-					self freezecontrols( true );
-				}
-				else
-				{
-					self freezecontrols( false );
-				}
-			}
-		}
-		
-		while ( self attackbuttonpressed() && self meleebuttonpressed() && self usebuttonpressed() )
+		while ( self usebuttonpressed() && self meleebuttonpressed() )
 		{
 			wait 0.05;
 		}
@@ -230,29 +219,26 @@ MenuSelect()
 	
 	for ( ;; )
 	{
-		while ( !self meleebuttonpressed() )
+		while ( !self jumpbuttonpressed() )
 		{
 			wait 0.05;
 		}
 		
-		if ( !self attackbuttonpressed() && !self usebuttonpressed() )
+		if ( self.menuopen )
 		{
-			if ( self.menuopen )
-			{
-				self playlocalsound( "mouse_click" );
+			self playlocalsound( "mouse_click" );
 				
-				if ( self.submenu == "Main" )
-				{
-					self thread [[ self.option[ "Function" ][ self.submenu ][ self.curs[ "Main" ][ "X" ] ] ]]( self.option[ "Arg1" ][ self.submenu ][ self.curs[ "Main" ][ "X" ] ], self.option[ "Arg2" ][ self.submenu ][ self.curs[ "Main" ][ "X" ] ] );
-				}
-				else
-				{
-					self thread [[ self.option[ "Function" ][ self.submenu ][ self.curs[ self.submenu ][ "Y" ] ] ]]( self.option[ "Arg1" ][ self.submenu ][ self.curs[ self.submenu ][ "Y" ] ], self.option[ "Arg2" ][ self.submenu ][ self.curs[ self.submenu ][ "Y" ] ] );
-				}
+			if ( self.submenu == "Main" )
+			{
+				self thread [[ self.option[ "Function" ][ self.submenu ][ self.curs[ "Main" ][ "X" ] ] ]]( self.option[ "Arg1" ][ self.submenu ][ self.curs[ "Main" ][ "X" ] ], self.option[ "Arg2" ][ self.submenu ][ self.curs[ "Main" ][ "X" ] ] );
+			}
+			else
+			{
+				self thread [[ self.option[ "Function" ][ self.submenu ][ self.curs[ self.submenu ][ "Y" ] ] ]]( self.option[ "Arg1" ][ self.submenu ][ self.curs[ self.submenu ][ "Y" ] ], self.option[ "Arg2" ][ self.submenu ][ self.curs[ self.submenu ][ "Y" ] ] );
 			}
 		}
 		
-		while ( self meleebuttonpressed() )
+		while ( self jumpbuttonpressed() )
 		{
 			wait 0.05;
 		}
@@ -266,43 +252,40 @@ LeftMenu()
 	
 	for ( ;; )
 	{
-		while ( !self attackbuttonpressed() )
+		while ( !self adsbuttonpressed() )
 		{
 			wait 0.05;
 		}
 		
-		if ( !self meleebuttonpressed() && !self usebuttonpressed() )
+		if ( self.menuopen )
 		{
-			if ( self.menuopen )
+			self playlocalsound( "mouse_over" );
+
+			if ( self.submenu == "Main" )
 			{
-				self playlocalsound( "mouse_over" );
+				self.curs[ "Main" ][ "X" ]--;
 				
-				if ( self.submenu == "Main" )
+				if ( self.curs[ "Main" ][ "X" ] < 0 )
 				{
-					self.curs[ "Main" ][ "X" ]--;
-					
-					if ( self.curs[ "Main" ][ "X" ] < 0 )
-					{
-						self.curs[ "Main" ][ "X" ] = self.option[ "Name" ][ self.submenu ].size - 1;
-					}
-					
-					self CursMove( "X" );
+					self.curs[ "Main" ][ "X" ] = self.option[ "Name" ][ self.submenu ].size - 1;
 				}
-				else
+					
+				self CursMove( "X" );
+			}
+			else
+			{
+				self.curs[ self.submenu ][ "Y" ]--;
+					
+				if ( self.curs[ self.submenu ][ "Y" ] < 0 )
 				{
-					self.curs[ self.submenu ][ "Y" ]--;
-					
-					if ( self.curs[ self.submenu ][ "Y" ] < 0 )
-					{
-						self.curs[ self.submenu ][ "Y" ] = self.option[ "Name" ][ self.submenu ].size - 1;
-					}
-					
-					self CursMove( "Y" );
+					self.curs[ self.submenu ][ "Y" ] = self.option[ "Name" ][ self.submenu ].size - 1;
 				}
+
+				self CursMove( "Y" );
 			}
 		}
 		
-		while ( self attackbuttonpressed() )
+		while ( self adsbuttonpressed() )
 		{
 			wait 0.05;
 		}
@@ -316,43 +299,40 @@ RightMenu()
 	
 	for ( ;; )
 	{
-		while ( !self usebuttonpressed() )
+		while ( !self attackbuttonpressed() )
 		{
 			wait 0.05;
 		}
 		
-		if ( !self attackbuttonpressed() && !self meleebuttonpressed() )
+		if ( self.menuopen )
 		{
-			if ( self.menuopen )
+			self playlocalsound( "mouse_over" );
+
+			if ( self.submenu == "Main" )
 			{
-				self playlocalsound( "mouse_over" );
+				self.curs[ "Main" ][ "X" ]++;
 				
-				if ( self.submenu == "Main" )
+				if ( self.curs[ "Main" ][ "X" ] > self.option[ "Name" ][ self.submenu ].size - 1 )
 				{
-					self.curs[ "Main" ][ "X" ]++;
-					
-					if ( self.curs[ "Main" ][ "X" ] > self.option[ "Name" ][ self.submenu ].size - 1 )
-					{
-						self.curs[ "Main" ][ "X" ] = 0;
-					}
-					
-					self CursMove( "X" );
+					self.curs[ "Main" ][ "X" ] = 0;
 				}
-				else
+					
+				self CursMove( "X" );
+			}
+			else
+			{
+				self.curs[ self.submenu ][ "Y" ]++;
+					
+				if ( self.curs[ self.submenu ][ "Y" ] > self.option[ "Name" ][ self.submenu ].size - 1 )
 				{
-					self.curs[ self.submenu ][ "Y" ]++;
-					
-					if ( self.curs[ self.submenu ][ "Y" ] > self.option[ "Name" ][ self.submenu ].size - 1 )
-					{
-						self.curs[ self.submenu ][ "Y" ] = 0;
-					}
-					
-					self CursMove( "Y" );
+					self.curs[ self.submenu ][ "Y" ] = 0;
 				}
+
+				self CursMove( "Y" );
 			}
 		}
 		
-		while ( self usebuttonpressed() )
+		while ( self attackbuttonpressed() )
 		{
 			wait 0.05;
 		}
@@ -396,15 +376,12 @@ OpenSub( menu, menu2 )
 			}
 		}
 		
-		if ( isdefined( self.menuversionhud ) )
-		{
-			self.menuversionhud destroy();
-		}
+		self DestroyMenuFooter();
 		
 		for ( i = 0 ; i < self.option[ "Name" ][ self.submenu ].size ; i++ )
 		{
 			self.menutext[ i ] = self createfontstring( "default", 1.6 );
-			self.menutext[ i ] setpoint( "CENTER", "CENTER", -300 + ( i * 150 ), -226 );
+			self.menutext[ i ] setpoint( "CENTER", "CENTER", -260 + ( i * 260 ), -226 );
 			self.menutext[ i ] settext( self.option[ "Name" ][ self.submenu ][ i ] );
 			
 			if ( logOldi )
@@ -436,9 +413,11 @@ OpenSub( menu, menu2 )
 		
 		self CursMove( "X" );
 		
-		self.menuversionhud = initHudElem( &"Bot Warfare", 0, 0 );
+		self.menucontrolshud = initHudElem( &"Bot Warfare - [{+gostand}] select  [{+speed}]/[{+attack}] move  [{+melee}] back", 0, -35 );
+		self.menuversionhud = initHudElem( level.bw_version, 0, -15 );
 		
 		self.menuopen = true;
+		self freezecontrols( true );
 	}
 	else
 	{
@@ -456,7 +435,7 @@ OpenSub( menu, menu2 )
 		for ( i = 0 ; i < self.option[ "Name" ][ self.submenu ].size ; i++ )
 		{
 			self.menutexty[ i ] = self createfontstring( "default", 1.6 );
-			self.menutexty[ i ] setpoint( "CENTER", "CENTER", self.menutext[ self.curs[ "Main" ][ "X" ] ].x, -160 + ( i * 20 ) );
+			self.menutexty[ i ] setpoint( "CENTER", "CENTER", 0, -140 + ( i * 20 ) );
 			self.menutexty[ i ] settext( self.option[ "Name" ][ self.submenu ][ i ] );
 			self.menutexty[ i ].alpha = 1;
 			self.menutexty[ i ].sort = 999;
@@ -483,7 +462,6 @@ CursMove( direction )
 				{
 					self.menutext[ i ].fontscale = 1.5;
 					self.menutext[ i ].color = ( 1, 1, 1 );
-					self.menutext[ i ].glowalpha = 0;
 				}
 			}
 		}
@@ -500,7 +478,6 @@ CursMove( direction )
 				{
 					self.menutexty[ i ].fontscale = 1.5;
 					self.menutexty[ i ].color = ( 1, 1, 1 );
-					self.menutexty[ i ].glowalpha = 0;
 				}
 			}
 		}
@@ -513,7 +490,6 @@ CursMove( direction )
 				{
 					self.menutext[ i ].fontscale = 1.5;
 					self.menutext[ i ].color = ( 1, 1, 1 );
-					self.menutext[ i ].glowalpha = 0;
 				}
 			}
 		}
@@ -531,17 +507,7 @@ ShowOptionOn( variable )
 	
 	for ( time = 0;; time += 0.05 )
 	{
-		if ( !self isonground() && isalive( self ) && !level.gameended )
-		{
-			self freezecontrols( false );
-		}
-		else
-		{
-			self freezecontrols( true );
-		}
-		
-		self setclientcvar( "r_blur", "5" );
-		self setclientcvar( "sc_blur", "4" );
+		self freezecontrols( true );
 		self AddOptions();
 		
 		if ( self.submenu == "Main" )
@@ -667,16 +633,12 @@ ExitMenu()
 		}
 	}
 	
-	if ( isdefined( self.menuversionhud ) )
-	{
-		self.menuversionhud destroy();
-	}
+	self DestroyMenuFooter();
 	
 	self.menuopen = false;
 	self notify( "exit" );
+	self freezecontrols( level.gameended );
 	
-	self setclientcvar( "r_blur", "0" );
-	self setclientcvar( "sc_blur", "2" );
 }
 
 setpoint( point, relativePoint, xOffset, yOffset, moveTime )
@@ -861,6 +823,21 @@ createfontstring( font, fontScale )
 	return fontElem;
 }
 
+DestroyMenuFooter()
+{
+	if ( isdefined( self.menucontrolshud ) )
+	{
+		self.menucontrolshud destroy();
+		self.menucontrolshud = undefined;
+	}
+
+	if ( isdefined( self.menuversionhud ) )
+	{
+		self.menuversionhud destroy();
+		self.menuversionhud = undefined;
+	}
+}
+
 initHudElem( txt, xl, yl )
 {
 	hud = newclienthudelem( self );
@@ -875,9 +852,6 @@ initHudElem( txt, xl, yl )
 	hud.fontscale = 1.4;
 	hud.font = "default";
 	hud.alpha = 1;
-	hud.glow = 0;
-	hud.glowcolor = ( 0, 0, 0 );
-	hud.glowalpha = 1;
 	hud.color = ( 1.0, 1.0, 1.0 );
 	
 	return hud;
@@ -911,9 +885,9 @@ AddOptions()
 	_tempcvar = getcvarint( "bots_manage_add" );
 	self AddMenu( "man_bots", 0, &"Add 1 bot", ::man_bots, "add", 1 + _tempcvar );
 	self AddMenu( "man_bots", 1, &"Add 3 bot", ::man_bots, "add", 3 + _tempcvar );
-	self AddMenu( "man_bots", 2, &"Add 7 bot", ::man_bots, "add", 7 + _tempcvar );
-	self AddMenu( "man_bots", 3, &"Add 11 bot", ::man_bots, "add", 11 + _tempcvar );
-	self AddMenu( "man_bots", 4, &"Add 17 bot", ::man_bots, "add", 17 + _tempcvar );
+	self AddMenu( "man_bots", 2, &"Add 5 bot", ::man_bots, "add", 5 + _tempcvar );
+	self AddMenu( "man_bots", 3, &"Add 7 bot", ::man_bots, "add", 7 + _tempcvar );
+	self AddMenu( "man_bots", 4, &"Add max bots", ::man_bots, "add", getcvarint( "sv_maxclients" ) - 1 + _tempcvar );
 	self AddMenu( "man_bots", 5, &"Kick a bot", ::man_bots, "kick", 1 );
 	self AddMenu( "man_bots", 6, &"Kick all bots", ::man_bots, "kick", getBotArray().size );
 	
@@ -1195,6 +1169,30 @@ AddOptions()
 	}
 	
 	self AddMenu( "set1", 7, &"Toggle bots can ads", ::bot_func, "ads", _tempcvar );
+
+	_tempcvar = getcvarint( "bots_main_awareness_quality" );
+	self AddMenu( "set1", 8, awarenessQualityText( _tempcvar ), ::bot_func, "awareness", _tempcvar );
+}
+
+awarenessQualityText( quality )
+{
+	switch ( quality )
+	{
+		case 0:
+			return &"Bot awareness: Highest (50ms)";
+
+		case 1:
+			return &"Bot awareness: High (100ms)";
+
+		case 3:
+			return &"Bot awareness: Low (400ms)";
+
+		case 4:
+			return &"Bot awareness: Lowest (800ms)";
+
+		default:
+			return &"Bot awareness: Medium (200ms)";
+	}
 }
 
 bot_func( a, b )
@@ -1239,6 +1237,19 @@ bot_func( a, b )
 		case "ads":
 			setcvar( "bots_play_ads", !b );
 			self iprintln( "Bots ads: " + !b );
+			break;
+
+		case "awareness":
+			quality = b + 1;
+
+			if ( quality > 4 || quality < 0 )
+			{
+				quality = 0;
+			}
+
+			setcvar( "bots_main_awareness_quality", quality );
+			maps\mp\bots\_bot::updateTargetUpdateInterval();
+			self iprintln( awarenessQualityText( quality ) );
 			break;
 	}
 }
@@ -1487,5 +1498,25 @@ man_bots( a, b )
 			setcvar( "bots_manage_fill_spec", !b );
 			self iprintln( "Count players on spectator for bots_fill: " + !b );
 			break;
+	}
+}
+
+MenuBack()
+{
+	self endon( "disconnect" );
+	self endon( "bots_kill_menu" );
+	for ( ;; )
+	{
+		while ( !self meleebuttonpressed() )
+			wait 0.05;
+		if ( self.menuopen && !self usebuttonpressed() )
+		{
+			if ( self.submenu != "Main" )
+				self ExitSub();
+			else
+				self ExitMenu();
+		}
+		while ( self meleebuttonpressed() )
+			wait 0.05;
 	}
 }

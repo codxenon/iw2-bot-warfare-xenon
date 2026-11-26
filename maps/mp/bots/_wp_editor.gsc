@@ -30,7 +30,7 @@ init()
 	}
 	
 	// cod2 only allows localized strings...
-	precachestring( &"^1SecondaryOffhand - ^2Add Waypoint; ^3MeleeButton - ^4Link Waypoint; ^5FragButton - ^6delete Waypoint; ^7UseButton + AttackButton - ^8Save" );
+	precachestring( &"[{+smoke}]: add  [{+melee}]: link  [{+frag}]: delete  [{+usereload}] + [{+attack}]: save" );
 	
 	setcvar( "bots_main", 0 );
 	setcvar( "bots_main_menu", 0 );
@@ -40,9 +40,6 @@ init()
 	setcvar( "bots_manage_fill_kick", 1 );
 	setcvar( "bots_manage_fill_spec", 1 );
 	
-	setcvar( "smoke", 0 ); // bind 2 "set smoke 1; wait 50; set smoke 0"
-	setcvar( "frag", 0 ); // bind 3 "set frag 1; wait 50; set frag 0"
-	setcvar( "speed", 0 ); // bind 4 "togglep speed 0 1"
 	// use con_minicon
 	
 	if ( getcvar( "bots_main_debug_distance" ) == "" )
@@ -80,17 +77,17 @@ init()
 
 secondaryoffhandbuttonpressed()
 {
-	return getcvarint( "smoke" );
+	return self smokebuttonpressed();
 }
 
 fragbuttonpressed()
 {
-	return getcvarint( "frag" );
+	return self buttonpressed( "BUTTON_RSHLDR" );
 }
 
 adsbuttonpressed()
 {
-	return getcvarint( "speed" ) || self playerads() > 0.05;
+	return self buttonpressed( "BUTTON_LTRIG" );
 }
 
 onPlayerSpawned()
@@ -125,7 +122,7 @@ beginDebug()
 	self thread watchSaveWaypointsCommand();
 	self thread sayExtras();
 	
-	self thread textScroll( &"^1SecondaryOffhand - ^2Add Waypoint; ^3MeleeButton - ^4Link Waypoint; ^5FragButton - ^6delete Waypoint; ^7UseButton + AttackButton - ^8Save" );
+	self thread textScroll( &"[{+smoke}]: add  [{+melee}]: link  [{+frag}]: delete  [{+usereload}] + [{+attack}]: save" );
 }
 
 sayExtras()
@@ -370,9 +367,7 @@ watchSaveWaypointsCommand()
 			println( "********* Start Bot Warfare WPDump *********" );
 			println( level.waypointcount );
 			
-			// cod2 fprintln always ends the write with a comma...
 			f = openfile( filename, "write" );
-			// besure to fix it in post ig
 			
 			if ( f >= 0 )
 			{
